@@ -1,7 +1,3 @@
-Got it — here’s your **fully cleaned + fixed + contribution-ready README.md** with proper structure, corrected commands, and production-ready framing.
-
----
-
 ```md
 # NetSentryx PRO 🛡️
 
