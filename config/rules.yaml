@@ -1,0 +1,37 @@
+rules:
+  - id: "port_scanning"
+    name: "Port Scanning Detected"
+    enabled: true
+    severity: "high"
+    condition:
+      unique_ports_threshold: 10
+      time_window: 10  # seconds
+    description: "Single IP accessing multiple ports in a short time window."
+
+  - id: "syn_flood"
+    name: "SYN Flood Attack"
+    enabled: true
+    severity: "critical"
+    condition:
+      syn_ack_ratio_threshold: 5.0
+      min_packets: 50
+      time_window: 5
+    description: "High SYN to ACK ratio indicating a potential SYN flood."
+
+  - id: "traffic_spike"
+    name: "Traffic Volume Spike"
+    enabled: true
+    severity: "medium"
+    condition:
+      packet_rate_threshold: 1000  # packets per second
+      time_window: 5
+    description: "Abnormally high packet rate detected."
+
+  - id: "excessive_connections"
+    name: "Excessive Connection Attempts"
+    enabled: true
+    severity: "medium"
+    condition:
+      connection_count_threshold: 100
+      time_window: 60
+    description: "High number of connection attempts from a single source."

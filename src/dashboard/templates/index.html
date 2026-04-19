@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetSentryx | Unified SOC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0b10;
+            --card-bg: #11131c;
+            --border: #1f2230;
+            --accent: #3b82f6;
+            --text-muted: #94a3b8;
+        }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-dark); color: #f8fafc; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; }
+        .tab-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+        .severity-critical { border-left: 4px solid #ef4444; }
+        .severity-high { border-left: 4px solid #f97316; }
+        .severity-medium { border-left: 4px solid #eab308; }
+        .severity-low { border-left: 4px solid #3b82f6; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="antialiased overflow-hidden h-screen flex flex-col">
+    <!-- Top Nav -->
+    <nav class="h-14 border-b border-[#1f2230] flex items-center justify-between px-6 shrink-0 bg-[#0d0e14]">
+        <div class="flex items-center space-x-4">
+            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+            </div>
+            <span class="font-bold tracking-tight text-lg">NetSentryx <span class="text-blue-500 text-xs font-normal ml-1">PRO</span></span>
+        </div>
+        <div class="flex items-center space-x-6 text-xs font-medium text-slate-400 uppercase tracking-widest">
+            <div class="flex items-center space-x-2">
+                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                <span id="ws-status">Connected</span>
+            </div>
+            <div id="clock" class="mono">00:00:00 UTC</div>
+        </div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex overflow-hidden">
+        <!-- Sidebar Navigation -->
+        <aside class="w-16 border-r border-[#1f2230] flex flex-col items-center py-6 space-y-8 bg-[#0d0e14] shrink-0">
+            <button onclick="switchTab('dashboard')" class="text-blue-500" title="Dashboard">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+            </button>
+            <button onclick="switchTab('alerts')" class="text-slate-500 hover:text-white" title="Alerts">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            </button>
+            <button onclick="switchTab('flows')" class="text-slate-500 hover:text-white" title="Flows">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </button>
+            <button onclick="switchTab('logs')" class="text-slate-500 hover:text-white" title="Logs">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+            </button>
+        </aside>
+
+        <!-- Content Area -->
+        <main class="flex-1 p-6 overflow-y-auto" id="main-content">
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="space-y-6">
+                <!-- Stats Row -->
+                <div class="grid grid-cols-4 gap-4">
+                    <div class="card p-4">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">Packets/Sec</span>
+                        <div class="text-2xl font-bold mono mt-1" id="stat-pps">0</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">Total Flows</span>
+                        <div class="text-2xl font-bold mono mt-1" id="stat-flows">0</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">Active Alerts</span>
+                        <div class="text-2xl font-bold mono mt-1 text-orange-500" id="stat-alerts">0</div>
+                    </div>
+                    <div class="card p-4">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">Status</span>
+                        <div class="text-2xl font-bold mono mt-1 text-green-500">OPTIMAL</div>
+                    </div>
+                </div>
+
+                <!-- Graphs Row -->
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="card p-4 col-span-2">
+                        <h3 class="text-xs font-bold uppercase text-slate-400 mb-4">Real-time Traffic Volume</h3>
+                        <div class="h-64"><canvas id="trafficChart"></canvas></div>
+                    </div>
+                    <div class="card p-4">
+                        <h3 class="text-xs font-bold uppercase text-slate-400 mb-4">Protocol Distribution</h3>
+                        <div class="h-64"><canvas id="protocolChart"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- Bottom Row -->
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="card overflow-hidden flex flex-col">
+                        <div class="p-3 border-b border-[#1f2230] bg-[#161822] flex justify-between items-center">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Alerts</span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto max-h-80 divide-y divide-[#1f2230]" id="live-alerts">
+                            <!-- Injected -->
+                        </div>
+                    </div>
+                    <div class="card overflow-hidden flex flex-col">
+                        <div class="p-3 border-b border-[#1f2230] bg-[#161822] flex justify-between items-center">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Console</span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto max-h-80 p-3 mono text-[11px] space-y-1 bg-black" id="live-console">
+                            <!-- Injected -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts View -->
+            <div id="view-alerts" class="hidden space-y-4">
+                <h2 class="text-xl font-bold">Alert Management</h2>
+                <div class="card overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-[#161822] border-b border-[#1f2230] text-[10px] uppercase font-bold text-slate-500">
+                            <tr>
+                                <th class="p-4">Timestamp</th>
+                                <th class="p-4">Severity</th>
+                                <th class="p-4">Rule</th>
+                                <th class="p-4">Source IP</th>
+                                <th class="p-4">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody id="full-alerts-table" class="divide-y divide-[#1f2230]"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Flows View -->
+            <div id="view-flows" class="hidden space-y-4">
+                <h2 class="text-xl font-bold">Network Flows</h2>
+                <div class="card overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-[#161822] border-b border-[#1f2230] text-[10px] uppercase font-bold text-slate-500">
+                            <tr>
+                                <th class="p-4">Source</th>
+                                <th class="p-4">Destination</th>
+                                <th class="p-4">Proto</th>
+                                <th class="p-4 text-right">Pkts</th>
+                                <th class="p-4 text-right">Bytes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="full-flows-table" class="divide-y divide-[#1f2230]"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Logs View -->
+            <div id="view-logs" class="hidden h-full flex flex-col">
+                <h2 class="text-xl font-bold mb-4">System Audit Logs</h2>
+                <div class="card flex-1 bg-black mono text-[12px] p-4 overflow-y-auto" id="full-logs-viewer"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // State
+        let currentTab = 'dashboard';
+        const stats = { pps: 0, flows: 0, alerts: 0 };
+        const protocolData = { TCP: 0, UDP: 0, ICMP: 0, OTHER: 0 };
+        
+        // Charts
+        const trafficCtx = document.getElementById('trafficChart').getContext('2d');
+        const trafficChart = new Chart(trafficCtx, {
+            type: 'line',
+            data: {
+                labels: Array(60).fill(''),
+                datasets: [{
+                    data: Array(60).fill(0),
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                    borderWidth: 1.5,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { 
+                        beginAtZero: true, 
+                        grid: { color: 'rgba(255,255,255,0.03)' },
+                        ticks: { color: '#475569', font: { size: 10 } }
+                    }
+                }
+            }
+        });
+
+        const protocolCtx = document.getElementById('protocolChart').getContext('2d');
+        const protocolChart = new Chart(protocolCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['TCP', 'UDP', 'ICMP', 'OTHER'],
+                datasets: [{
+                    data: [1, 1, 1, 1],
+                    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#6366f1'],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { 
+                    legend: { 
+                        position: 'bottom',
+                        labels: { color: '#94a3b8', font: { size: 10 }, usePointStyle: true }
+                    } 
+                },
+                cutout: '75%'
+            }
+        });
+
+        // Tab Switching
+        function switchTab(tab) {
+            document.getElementById(`view-${currentTab}`).classList.add('hidden');
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            currentTab = tab;
+            if (tab !== 'dashboard') loadHistorical(tab);
+        }
+
+        async function loadHistorical(tab) {
+            const endpoint = `/api/${tab}`;
+            try {
+                const res = await fetch(endpoint);
+                const data = await res.json();
+                renderTable(tab, data);
+            } catch(e) { console.error(e); }
+        }
+
+        function renderTable(tab, data) {
+            if (tab === 'alerts') {
+                const html = data.map(a => `
+                    <tr class="hover:bg-[#161822]">
+                        <td class="p-4 mono text-xs text-slate-500">${new Date(a.timestamp).toLocaleString()}</td>
+                        <td class="p-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-800 severity-${a.severity.toLowerCase()}">${a.severity}</span></td>
+                        <td class="p-4 font-semibold">${a.rule_name}</td>
+                        <td class="p-4 text-blue-400 mono">${a.source_ip}</td>
+                        <td class="p-4 text-slate-400">${a.description}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('full-alerts-table').innerHTML = html;
+            } else if (tab === 'flows') {
+                const html = data.map(f => `
+                    <tr class="hover:bg-[#161822]">
+                        <td class="p-4 text-blue-400 mono">${f.source_ip}</td>
+                        <td class="p-4 mono text-slate-300">${f.dest_ip}</td>
+                        <td class="p-4"><span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">${f.protocol}</span></td>
+                        <td class="p-4 text-right mono text-slate-400">${f.packet_count}</td>
+                        <td class="p-4 text-right mono text-slate-400">${(f.byte_count/1024).toFixed(1)} KB</td>
+                    </tr>
+                `).join('');
+                document.getElementById('full-flows-table').innerHTML = html;
+            } else if (tab === 'logs') {
+                const html = data.map(l => `
+                    <div class="mb-1">
+                        <span class="text-slate-600">[${new Date(l.timestamp).toLocaleTimeString()}]</span>
+                        <span class="text-blue-500 uppercase font-bold w-16 inline-block">${l.level}</span>
+                        <span class="text-slate-500">[${l.module}]</span>
+                        <span class="text-slate-300">${l.message}</span>
+                    </div>
+                `).join('');
+                document.getElementById('full-logs-viewer').innerHTML = html;
+            }
+        }
+
+        // WebSockets
+        function connectWS() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+            
+            ws.onopen = () => {
+                document.getElementById('ws-status').innerText = 'Connected';
+                document.getElementById('ws-status').classList.remove('text-red-500');
+                document.getElementById('ws-status').classList.add('text-green-500');
+            };
+
+            ws.onclose = () => {
+                document.getElementById('ws-status').innerText = 'Disconnected';
+                document.getElementById('ws-status').classList.add('text-red-500');
+                setTimeout(connectWS, 3000);
+            };
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                handleWSMessage(msg);
+            };
+        }
+
+        function handleWSMessage(msg) {
+            const { type, data, timestamp } = msg;
+
+            if (type === 'flow') {
+                const totalPPS = data.reduce((acc, f) => acc + f.packet_rate, 0);
+                stats.pps = Math.round(totalPPS);
+                stats.flows = data.length;
+                document.getElementById('stat-pps').innerText = stats.pps;
+                document.getElementById('stat-flows').innerText = stats.flows;
+                
+                // Update graph
+                trafficChart.data.datasets[0].data.shift();
+                trafficChart.data.datasets[0].data.push(stats.pps);
+                trafficChart.update('none');
+
+                // Update protocols
+                data.forEach(f => {
+                    protocolData[f.protocol] = (protocolData[f.protocol] || 0) + f.packet_count;
+                });
+                protocolChart.data.datasets[0].data = [
+                    protocolData.TCP, protocolData.UDP, protocolData.ICMP, protocolData.OTHER
+                ];
+                protocolChart.update('none');
+            } 
+            else if (type === 'alert') {
+                stats.alerts++;
+                document.getElementById('stat-alerts').innerText = stats.alerts;
+                
+                const alertHtml = `
+                    <div class="p-3 severity-${data.severity.toLowerCase()} hover:bg-[#1a1c29]">
+                        <div class="flex justify-between items-start">
+                            <span class="text-[11px] font-bold uppercase tracking-tight">${data.rule_name}</span>
+                            <span class="text-[9px] mono text-slate-500">${new Date(timestamp).toLocaleTimeString()}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-400 mt-1">${data.source_ip} &rarr; ${data.description}</div>
+                    </div>
+                `;
+                const container = document.getElementById('live-alerts');
+                container.insertAdjacentHTML('afterbegin', alertHtml);
+                if (container.children.length > 20) container.lastChild.remove();
+            }
+            else if (type === 'log') {
+                const logHtml = `
+                    <div>
+                        <span class="text-slate-600">[${new Date(timestamp).toLocaleTimeString()}]</span>
+                        <span class="text-blue-500 font-bold uppercase">${data.level}</span>
+                        <span class="text-slate-300">${data.message}</span>
+                    </div>
+                `;
+                const console = document.getElementById('live-console');
+                console.insertAdjacentHTML('beforeend', logHtml);
+                console.scrollTop = console.scrollHeight;
+                if (console.children.length > 50) console.firstChild.remove();
+            }
+        }
+
+        // Clock
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toISOString().replace('T', ' ').split('.')[0] + ' UTC';
+        }, 1000);
+
+        connectWS();
+    </script>
+</body>
+</html>
