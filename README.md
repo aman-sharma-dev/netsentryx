@@ -1,4 +1,3 @@
-```md
 # NetSentryx PRO 🛡️
 
 **Production-Grade Real-Time Network Observability & Threat Detection**
@@ -247,4 +246,3 @@ NetSentryx aims to become:
 
 **v0.1-alpha**
 
-```
