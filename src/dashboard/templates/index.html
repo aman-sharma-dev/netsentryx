@@ -79,11 +79,13 @@
                     </div>
                     <div class="card p-4">
                         <span class="text-[10px] font-bold text-slate-500 uppercase">Active Alerts</span>
-                        <div class="text-2xl font-bold mono mt-1 text-orange-500" id="stat-alerts">0</div>
+                        <div class="text-2xl font-bold mono mt-1 text-orange-500" id="stat-alerts">{{ active_alerts_count }}</div>
                     </div>
                     <div class="card p-4">
                         <span class="text-[10px] font-bold text-slate-500 uppercase">Status</span>
-                        <div class="text-2xl font-bold mono mt-1 text-green-500">OPTIMAL</div>
+                        <div id="status-badge" class="text-2xl font-bold mono mt-1 {% if system_status == 'ANOMALOUS' %}text-red-500 animate-pulse{% elif system_status == 'WARNING' %}text-yellow-500{% else %}text-green-500{% endif %}">
+                            {{ system_status }}
+                        </div>
                     </div>
                 </div>
 
@@ -106,7 +108,17 @@
                             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Alerts</span>
                         </div>
                         <div class="flex-1 overflow-y-auto max-h-80 divide-y divide-[#1f2230]" id="live-alerts">
-                            <!-- Injected -->
+                            {% for alert in recent_alerts %}
+                            <div class="p-3 severity-{{ alert.severity|lower }} hover:bg-[#1a1c29]">
+                                <div class="flex justify-between items-start">
+                                    <span class="text-[11px] font-bold uppercase tracking-tight">{{ alert.rule_name }}</span>
+                                    <span class="text-[9px] mono text-slate-500">{% if alert.timestamp %}{{ alert.timestamp }}{% endif %}</span>
+                                </div>
+                                <div class="text-[10px] text-slate-400 mt-1">{{ alert.source_ip }} &rarr; {{ alert.description }}</div>
+                            </div>
+                            {% else %}
+                            <div class="p-4 text-center text-xs text-slate-500" id="no-alerts-msg">No recent threat alerts. System is calm.</div>
+                            {% endfor %}
                         </div>
                     </div>
                     <div class="card overflow-hidden flex flex-col">
@@ -171,6 +183,8 @@
         let currentTab = 'dashboard';
         const stats = { pps: 0, flows: 0, alerts: 0 };
         const protocolData = { TCP: 0, UDP: 0, ICMP: 0, OTHER: 0 };
+        const initialAlertCount = parseInt(document.getElementById('stat-alerts')?.textContent || '0', 10) || 0;
+        stats.alerts = initialAlertCount;
         
         // Charts
         const trafficCtx = document.getElementById('trafficChart').getContext('2d');
@@ -331,6 +345,22 @@
             else if (type === 'alert') {
                 stats.alerts++;
                 document.getElementById('stat-alerts').innerText = stats.alerts;
+                
+                // Remove no alerts message if present
+                const noAlertsMsg = document.getElementById('no-alerts-msg');
+                if (noAlertsMsg) noAlertsMsg.remove();
+                
+                // Update dynamic status badge
+                const statusBadge = document.getElementById('status-badge');
+                if (statusBadge) {
+                    if (data.severity.toLowerCase() === 'critical' || data.severity.toLowerCase() === 'high') {
+                        statusBadge.innerText = 'ANOMALOUS';
+                        statusBadge.className = 'text-2xl font-bold mono mt-1 text-red-500 animate-pulse';
+                    } else if (data.severity.toLowerCase() === 'medium' && statusBadge.innerText !== 'ANOMALOUS') {
+                        statusBadge.innerText = 'WARNING';
+                        statusBadge.className = 'text-2xl font-bold mono mt-1 text-yellow-500';
+                    }
+                }
                 
                 const alertHtml = `
                     <div class="p-3 severity-${data.severity.toLowerCase()} hover:bg-[#1a1c29]">

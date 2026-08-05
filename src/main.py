@@ -32,8 +32,9 @@ class NetSentryx:
             interface = self.config.get_system_config().get('interface', 'Wi-Fi')
             self.capture = PacketCapture(interface)
         
-        # Attach DB to app state for API access
+        # Attach DB and AlertManager to app state for API access
         app.state.db_manager = self.db
+        app.state.alert_manager = self.alert_manager
 
     async def start(self):
         # 1. Start Event Bus
